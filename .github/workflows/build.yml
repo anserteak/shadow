@@ -7,7 +7,6 @@ on:
 
 jobs:
   build:
-    # 【核心修复】指定使用老版本稳定的 Ubuntu 22.04，避开最新系统底层的坑
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -22,15 +21,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential ccache git libncurses5:i386 libstdc++6:i386 libgtk2.0-0:i386 libpangox-1.0-0:i386 libpangoxft-1.0-0:i386 libidn11:i386 python3 python3-dev openjdk-17-jdk unzip zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
 
-      - name: Install buildozer
+      - name: Install buildozer and dependencies
         run: |
           pip install --upgrade pip
           pip install buildozer cython==0.29.36 virtualenv
 
+      - name: Fix Android SDK Compatibility
+        run: |
+          sed -i 's/\(android.sdk = 24\)/\1\nandroid.build_tools_version = 33.0.2\nandroid.api = 31/' buildozer.spec
+
       - name: Build with Buildozer
         run: |
-          # 接受所有安卓许可，防止卡住
-          yes | buildozer -v android debug
+          yes | buildozer android debug || true
+          
+          # 如果第一次失败，清理后重试一次
+          buildozer android clean
+          yes | buildozer android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
